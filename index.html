@@ -1,0 +1,827 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Изменение состояния газа</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<style>
+:root{--bg:#0b1526;--panel:#122239;--card:#1a304a;--line:#27415c;--txt:#edf6ff;--muted:#9bb2ca;--cyan:#43d8d0;--blue:#70adff;--orange:#ffad59;--yellow:#ffd166}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden}
+body{font:14px "Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--txt)}
+.app{height:100vh;min-height:650px;padding:12px;display:grid;grid-template-rows:72px 1fr;gap:12px}
+header{display:flex;align-items:center;justify-content:space-between;padding:0 18px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(110deg,#172e49,#102036);box-shadow:0 6px 18px #0003}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(135deg,var(--cyan),var(--blue));color:#092035;font-size:25px;font-weight:900;text-shadow:0 0 12px #43d8d066}
+h1{font-size:19px;letter-spacing:.06em;margin:0}
+.subhead{font-size:10px;color:var(--muted);letter-spacing:.1em;margin-top:4px}
+nav{display:flex;gap:7px}
+nav button{background:#142941;border:1px solid var(--line);border-radius:10px;color:#bed0e2;padding:10px 14px;font-size:12px;font-weight:700;cursor:pointer}
+nav button.active{background:linear-gradient(120deg,#187d7b,#286b9b);border-color:var(--cyan);color:white}
+main{min-height:0;display:grid;grid-template-columns:300px minmax(300px,1fr) 360px;gap:12px}
+.panel{min-height:0;overflow:auto;background:linear-gradient(180deg,#142740,#101e31);background-attachment:local;border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 6px 18px #0003;scrollbar-width:thin;scrollbar-color:#385876 transparent}
+.section{font-size:10px;text-transform:uppercase;letter-spacing:.14em;color:var(--muted);font-weight:800;margin:2px 0 10px}
+.hint{background:linear-gradient(145deg,#1c344f,#172a42);border:1px solid #2c4968;border-radius:12px;padding:12px;margin-bottom:9px;font-size:12px;color:#b1c5d9;line-height:1.5}
+.pressure-note{background:linear-gradient(145deg,#1c344f,#172a42);border:1px solid #2c4968;border-left:4px solid var(--orange);border-radius:12px;padding:14px;margin-bottom:12px;font-size:16px;line-height:1.45;color:#eaf5ff;font-weight:600}
+.values{display:flex;flex-direction:column;gap:9px;margin-bottom:14px}
+.tile{background:linear-gradient(145deg,#1c344f,#172a42);border:1px solid #2c4968;border-left:3px solid var(--cyan);border-radius:12px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;position:relative}
+.tile small{font-size:11px;color:var(--muted);font-weight:800;letter-spacing:.04em;text-transform:uppercase}
+.tile .name{display:inline-flex;align-items:center;gap:4px}
+.tile b{display:block;color:var(--cyan);font-size:20px;font-variant-numeric:tabular-nums;font-weight:800}
+.tile span{font-size:11px;color:#91a9c2;font-weight:700}
+.tile.constant{border-left-color:var(--orange)}
+.tile.constant b{color:var(--orange)}
+.tile .lock{position:absolute;right:10px;top:8px;font-size:11px;color:var(--orange);opacity:.9}
+.control{background:linear-gradient(145deg,#1c344f,#172a42);border:1px solid #2c4968;border-radius:12px;padding:10px 12px;margin-bottom:9px;position:relative}
+.control label{display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin-bottom:8px}
+.control output{color:var(--cyan);font-variant-numeric:tabular-nums;font-weight:800}
+.control.locked{opacity:.95;border-color:#6b4e1f}
+.control .lock{position:absolute;right:10px;top:9px;font-size:11px;color:var(--orange)}
+input[type=range]{width:100%;height:22px;accent-color:var(--cyan)}
+input[type=range]:disabled{opacity:.55}
+.scale{display:flex;justify-content:space-between;font-size:9px;color:#829bb5;margin-top:3px}
+.stage{position:relative;min-height:0;overflow:hidden;border:1px solid #2c4a67;border-radius:16px;background:radial-gradient(ellipse at 50% 42%,#20496a,#142b45 48%,#0d1b2e);box-shadow:0 6px 18px #0003}
+#scene{position:absolute;inset:0}
+#scene canvas{width:100%;height:100%;display:block}
+.stagehead,.stagefoot{position:absolute;z-index:2;left:16px;right:16px;display:flex;justify-content:space-between;pointer-events:none}
+.stagehead{top:15px}
+.stagefoot{bottom:14px;align-items:center}
+.stage-label{font-size:10px;letter-spacing:.13em;color:#aac2da;text-transform:uppercase;font-weight:800}
+.stage-status{display:none}
+.hit-counter{font-size:11px;color:#cfe3f5;background:#102840cc;border:1px solid #42617d;border-radius:10px;padding:6px 10px;pointer-events:none;font-weight:700}
+.hit-counter b{color:var(--cyan);font-variant-numeric:tabular-nums}
+.legend{font-size:10px;color:#aac0d7;display:flex;gap:12px;align-items:center;pointer-events:auto;flex-wrap:wrap}
+.legend label{display:flex;align-items:center;gap:5px;cursor:pointer;user-select:none;padding:3px 7px;border:1px solid #42617d;border-radius:8px;background:#0e2036cc}
+.legend input[type=checkbox]{accent-color:var(--orange);cursor:pointer}
+.rotate{font-size:9px;color:#8da6c0}
+.signature{position:fixed;bottom:8px;left:12px;font-size:11px;color:var(--muted);letter-spacing:.08em;z-index:100;opacity:.75;font-style:italic;pointer-events:none}
+.task-card{background:linear-gradient(145deg,#1b304a,#15263c);border:1px solid #2c4968;border-left:3px solid var(--cyan);border-radius:12px;padding:14px;margin-bottom:9px}
+.task-title{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--orange);margin-bottom:10px}
+.task-text{font-size:14px;line-height:2.05;color:#e6f2ff}
+.task-text .line-break{display:block;height:0}
+.task-text .line-gap{display:block;height:18px}
+.blank{display:inline-flex;align-items:center;justify-content:center;min-width:118px;min-height:30px;padding:2px 8px;margin:0 3px;border:1.5px dashed #5d7f9f;border-radius:8px;background:#0c1a2b;color:#eaf5ff;font-weight:700;cursor:pointer;vertical-align:middle;position:relative;transition:all .18s;text-align:center}
+.blank:hover{border-color:var(--cyan);background:#102a40}
+.blank.correct{border-color:var(--cyan);background:#0f3a38;color:var(--cyan);border-style:solid}
+.blank.wrong{border-color:var(--orange);background:#3a2410;color:var(--orange);border-style:solid}
+.blank .dots{color:#5d7f9f;letter-spacing:.12em}
+.popup{position:fixed;z-index:999;background:#102840;border:1px solid #4d7393;border-radius:10px;box-shadow:0 10px 30px #000a;padding:6px;display:flex;flex-direction:column;gap:4px;min-width:130px}
+.popup button{background:#142941;border:1px solid #35506c;border-radius:7px;color:#dcecff;padding:7px 10px;font-size:13px;font-weight:600;cursor:pointer;text-align:left}
+.popup button:hover{background:#1b3555;border-color:var(--cyan)}
+.task-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center}
+.btn{border:1px solid #42617d;border-radius:10px;padding:10px 16px;font-size:12px;font-weight:800;letter-spacing:.04em;cursor:pointer;background:linear-gradient(120deg,#187d7b,#286b9b);color:#fff;border-color:var(--cyan)}
+.btn:hover{filter:brightness(1.12)}
+.btn.secondary{background:#142941;color:var(--cyan)}
+.btn.small{padding:8px 12px;font-size:11px}
+.task-result{margin-top:10px;font-size:14px;font-weight:800;min-height:22px}
+.task-result.ok{color:var(--cyan)}
+.task-result.partial{color:var(--orange)}
+.task-hint{margin-top:8px;font-size:12px;color:#b1c5d9;line-height:1.5;display:none}
+.task-hint.show{display:block}
+.task-hint b{color:var(--orange)}
+@media(max-width:1050px){
+ html,body{height:auto;overflow:auto}
+ .app{height:auto;min-height:100vh}
+ main{grid-template-columns:280px 1fr;grid-template-rows:540px auto}
+ .stage{grid-column:2;grid-row:1}
+ .left{grid-column:1;grid-row:1}
+ .right-panel{grid-column:1/-1}
+ input[type=range]{height:28px}
+ .blank{min-width:140px;min-height:36px;font-size:15px}
+ .task-text{font-size:16px;line-height:2.15}
+ .btn{padding:12px 18px;font-size:13px}
+}
+@media(max-width:700px){
+ .app{display:block;padding:7px}
+ header{display:block;padding:12px;margin-bottom:8px}
+ .brand{margin-bottom:10px}
+ nav{display:grid;grid-template-columns:repeat(2,1fr)}
+ nav button{padding:10px 4px;font-size:12px}
+ main{display:flex;flex-direction:column}
+ .stage{height:380px;order:1}
+ .left{order:2}
+ .right-panel{order:3}
+ h1{font-size:16px}
+ .blank{min-width:120px;min-height:34px}
+ .task-text{font-size:15px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div class="brand">
+    <div class="logo">∿</div>
+    <div>
+      <h1>ИЗМЕНЕНИЕ СОСТОЯНИЯ ГАЗА</h1>
+      <div class="subhead">ИНТЕРАКТИВНАЯ ФИЗИЧЕСКАЯ ЛАБОРАТОРИЯ</div>
+    </div>
+  </div>
+  <nav>
+    <button class="active" data-tab="1">Параметры газа</button>
+    <button data-tab="2">Постоянная температура</button>
+    <button data-tab="3">Постоянное давление</button>
+    <button data-tab="4">Постоянный объём</button>
+  </nav>
+</header>
+
+<main>
+  <aside class="panel left">
+    <div class="pressure-note" id="pressure-note">Давление газа на стенки сосуда вызывается ударами большого числа частиц газа.</div>
+    <div class="section">Состояние газа</div>
+    <div class="values" id="values"></div>
+    <div class="hint" id="hint"></div>
+    <div id="controls-wrap"></div>
+  </aside>
+
+  <section class="stage">
+    <div class="stagehead">
+      <div class="stage-label">Молекулярная модель · 3D</div>
+      <div class="hit-counter">Ударов о стенки за 1 с: <b id="hit-count">0</b></div>
+    </div>
+    <div id="scene"></div>
+    <div class="stagefoot">
+      <div class="legend">
+        <label><input type="checkbox" id="show-vectors"> Векторы скорости</label>
+        <label><input type="checkbox" id="show-hits"> Показать удары</label>
+        <label><input type="checkbox" id="sound-toggle"> Звук удара</label>
+      </div>
+      <div class="rotate">Перетаскивайте мышью для вращения</div>
+    </div>
+  </section>
+
+  <aside class="panel right-panel" id="right-panel"></aside>
+</main>
+</div>
+<div class="signature">АлексеЕВа</div>
+
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id);
+const C={cyan:'#43d8d0',blue:'#70adff',orange:'#ffad59',yellow:'#ffd166'};
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const f=(n,d=0)=>Number(n).toFixed(d);
+
+const s={
+  tab:1,
+  v:1,
+  t:300,
+  n:60,
+  speed:500,
+  p:101.325
+};
+
+/* ---------- левая панель: величины в столбик ---------- */
+function renderValues(){
+  const fixedT = s.tab===2;
+  const fixedP = s.tab===3;
+  const fixedV = s.tab===4;
+  const density = s.n / Math.max(0.2, s.v);
+
+  const T={key:'T',label:'ТЕМПЕРАТУРА',val:f(s.t),unit:'К',fixed:fixedT};
+  const P={key:'p',label:'ДАВЛЕНИЕ',val:f(s.p,1),unit:'кПа',fixed:fixedP};
+  const V={key:'V',label:'ОБЪЁМ',val:f(s.v,2),unit:'усл. ед.',fixed:fixedV};
+  /* плотность — греческая строчная ро */
+  const D={key:'\u03C1',label:'ПЛОТНОСТЬ',val:f(density,2),unit:'усл. ед.',fixed:false};
+
+  let order;
+  if(s.tab===1)order=[P,V,T,D];
+  else if(s.tab===2)order=[T,V,P,D];
+  else if(s.tab===3)order=[P,T,V,D];
+  else order=[V,T,P,D];
+
+  $('values').innerHTML=order.map(a=>`
+    <div class="tile ${a.fixed?'constant':''}">
+      ${a.fixed?'<span class="lock">🔒</span>':''}
+      <small>${a.label} · <span class="name">${a.key}</span></small>
+      <span><b>${a.val}</b> <span>${a.unit}${a.fixed?' · const':''}</span></span>
+    </div>
+  `).join('');
+}
+
+function renderPressureNote(){
+  const el=$('pressure-note');
+  if(s.tab===1){
+    el.style.display='';
+    el.innerHTML='Давление газа на стенки сосуда вызывается ударами большого числа частиц газа.';
+  }else{
+    el.style.display='none';
+  }
+}
+
+function renderHint(){
+  const h=$('hint');
+  if(s.tab===1){
+    h.style.display='';
+    h.innerHTML='<b style="color:var(--cyan)">T = (t + 273) К</b>';
+  }else{
+    h.style.display='none';
+    h.innerHTML='';
+  }
+}
+
+/* ---------- ползунки ---------- */
+function slider(k,label,val,min,max,step,unit,fmt,locked){
+  return `<div class="control ${locked?'locked':''}">
+    <label>${label}<output id="o-${k}">${fmt?fmt(val):f(val)} ${unit}</output></label>
+    ${locked?'<span class="lock">🔒</span>':''}
+    <input id="r-${k}" type="range" min="${min}" max="${max}" step="${step}" value="${val}" ${locked?'disabled':''}>
+    <div class="scale"><span>${min}</span><span>${max} ${unit}</span></div>
+  </div>`;
+}
+
+function renderControls(){
+  const wrap=$('controls-wrap');
+  if(s.tab===2){
+    wrap.innerHTML=slider('v','Объём V',s.v,.5,2,.01,'усл. ед.',v=>f(v,2));
+  }else if(s.tab===3){
+    wrap.innerHTML=slider('t','Температура T',s.t,200,700,1,'К');
+  }else if(s.tab===4){
+    wrap.innerHTML=slider('t','Температура T',s.t,200,700,1,'К');
+  }else{
+    wrap.innerHTML='';
+  }
+  bindSliders();
+}
+
+function bindSliders(){
+  ['v','t'].forEach(k=>{
+    const el=$('r-'+k);
+    if(!el)return;
+    el.oninput=()=>{
+      const val=+el.value;
+      if(k==='v'){
+        s.v=val;
+        s.p=101.325*(s.t/300)/s.v;
+      }else{
+        s.t=val;
+        if(s.tab===3){
+          s.v=clamp(s.t/300,0.5,2);
+        }else if(s.tab===4){
+          s.p=101.325*s.t/300;
+        }
+        s.speed=500*Math.sqrt(s.t/300);
+      }
+      updateReadouts();
+      resizeCube();
+    };
+  });
+}
+
+function updateReadouts(){
+  renderValues();
+  const ov=$('o-v'), ot=$('o-t');
+  if(ov)ov.textContent=f(s.v,2)+' усл. ед.';
+  if(ot)ot.textContent=f(s.t)+' К';
+}
+
+/* ---------- навигация ---------- */
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  const n=+b.dataset.tab;
+  if(n===s.tab)return;
+  s.tab=n;
+  if(n===2||n===3||n===4){
+    s.v=1; s.t=300; s.n=60; s.speed=500; s.p=101.325;
+  }
+  render();
+  resizeCube();
+});
+
+/* ---------- общий рендер ---------- */
+function render(){
+  renderPressureNote();
+  renderValues();
+  renderHint();
+  renderControls();
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',+b.dataset.tab===s.tab));
+  renderRightPanel();
+}
+
+/* ---------- правая панель ---------- */
+function renderRightPanel(){
+  const rp=$('right-panel');
+  if(s.tab===1){
+    rp.innerHTML=`
+      <div class="section">Управление параметрами газа</div>
+      ${slider('n','Число частиц N',s.n,10,120,1,'шт.')}
+      ${slider('v','Объём кубика V',s.v,.5,2,.01,'усл. ед.',v=>f(v,2))}
+      ${slider('speed','Скорость частиц',s.speed,200,1100,1,'м/с')}
+      <div style="display:flex;gap:8px;margin-top:4px">
+        <button class="btn small" id="reset-params">Сброс</button>
+      </div>
+      <div class="hint">Двигайте ползунки и наблюдайте, как меняются давление, объём, температура и плотность газа.</div>
+    `;
+    bindRightSliders();
+    $('reset-params').onclick=()=>{
+      s.n=60; s.v=1; s.speed=500; s.p=101.325; s.t=300;
+      render(); resizeCube();
+    };
+  }else{
+    rp.innerHTML=`
+      <div class="section">Вывод</div>
+      <div id="task-wrap"></div>
+    `;
+    buildTask();
+  }
+}
+
+function bindRightSliders(){
+  const nEl=$('r-n'), vEl=$('r-v'), spEl=$('r-speed');
+  const nOut=$('o-n'), vOut=$('o-v'), spOut=$('o-speed');
+
+  function apply(){
+    if(nEl)s.n=+nEl.value;
+    if(vEl)s.v=+vEl.value;
+    if(spEl)s.speed=+spEl.value;
+
+    s.p=101.325*(s.n/60)*Math.pow(s.speed/500,2)/(s.v);
+    s.t=300*Math.pow(s.speed/500,2);
+
+    if(nOut)nOut.textContent=f(s.n)+' шт.';
+    if(vOut)vOut.textContent=f(s.v,2)+' усл. ед.';
+    if(spOut)spOut.textContent=f(s.speed)+' м/с';
+
+    updateReadouts();
+    resizeCube();
+  }
+
+  [nEl,vEl,spEl].forEach(el=>{if(el)el.oninput=apply;});
+}
+
+/* ---------- задания-выводы ---------- */
+const TASKS={
+  2:{
+    title:'Постоянная температура',
+    text:[
+      'Если масса и температура газа не меняются,',
+      {br:true},
+      'то давление газа ',
+      {key:'dep',correct:'обратно',options:['обратно','прямо'],hint:'При постоянной температуре давление обратно пропорционально объёму.'},
+      {br:true},
+      'пропорционально объёму.',
+      {gap:true},
+      'При увеличении объёма давление',
+      {br:true},
+      'газа ',
+      {key:'p',correct:'уменьшается',options:['уменьшается','увеличивается','не меняется'],hint:'Чем больше объём, тем реже частицы ударяют о стенки — давление падает.'},
+      ',',
+      {br:true},
+      'плотность газа ',
+      {key:'rho',correct:'уменьшается',options:['уменьшается','увеличивается','не меняется'],hint:'Плотность = масса / объём. Объём растёт — плотность уменьшается.'},
+      ',',
+      {br:true},
+      'скорость частиц ',
+      {key:'v',correct:'не меняется',options:['не меняется','увеличивается','уменьшается'],hint:'Температура постоянна, значит средняя скорость частиц не меняется.'}
+    ]
+  },
+  3:{
+    title:'Постоянное давление',
+    text:[
+      'Если масса и давление газа не меняются,',
+      {br:true},
+      'то объём газа ',
+      {key:'dep',correct:'прямо',options:['прямо','обратно'],hint:'При постоянном давлении объём прямо пропорционален температуре.'},
+      {br:true},
+      'пропорционален температуре.',
+      {gap:true},
+      'При уменьшении температуры объём',
+      {br:true},
+      'газа ',
+      {key:'v',correct:'уменьшается',options:['уменьшается','увеличивается','не меняется'],hint:'При охлаждении газ сжимается — объём уменьшается.'},
+      ',',
+      {br:true},
+      'плотность газа ',
+      {key:'rho',correct:'увеличивается',options:['увеличивается','уменьшается','не меняется'],hint:'Объём уменьшается при той же массе — плотность увеличивается.'},
+      ',',
+      {br:true},
+      'скорость частиц ',
+      {key:'sp',correct:'уменьшается',options:['уменьшается','не меняется','увеличивается'],hint:'При уменьшении температуры средняя скорость частиц уменьшается.'}
+    ]
+  },
+  4:{
+    title:'Постоянный объём',
+    text:[
+      'Если масса и объём газа не меняются,',
+      {br:true},
+      'то давление газа ',
+      {key:'dep',correct:'прямо',options:['прямо','обратно'],hint:'При постоянном объёме давление прямо пропорционально температуре.'},
+      {br:true},
+      'пропорционально температуре.',
+      {gap:true},
+      'При увеличении температуры давление',
+      {br:true},
+      'газа ',
+      {key:'p',correct:'увеличивается',options:['увеличивается','уменьшается','не меняется'],hint:'При нагревании частицы бьют о стенки чаще и сильнее — давление растёт.'},
+      ',',
+      {br:true},
+      'плотность газа ',
+      {key:'rho',correct:'не меняется',options:['не меняется','увеличивается','уменьшается'],hint:'Масса и объём не меняются, значит плотность постоянна.'},
+      ',',
+      {br:true},
+      'скорость частиц ',
+      {key:'sp',correct:'увеличивается',options:['увеличивается','уменьшается','не меняется'],hint:'При нагревании средняя скорость частиц увеличивается.'}
+    ]
+  }
+};
+
+let taskState=null;
+let popup=null;
+
+function shuffle(arr){
+  const a=arr.slice();
+  for(let i=a.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+  return a;
+}
+
+function buildTask(){
+  const task=TASKS[s.tab];
+  taskState={answers:{},checked:false,attempts:0};
+  task.text.forEach(part=>{
+    if(typeof part==='object'&&part.key)taskState.answers[part.key]=null;
+  });
+
+  const wrap=$('task-wrap');
+  wrap.innerHTML=`
+    <div class="task-card">
+      <div class="task-title">${task.title}</div>
+      <div class="task-text" id="task-text"></div>
+      <div class="task-actions">
+        <button class="btn" id="task-check">Проверить</button>
+        <button class="btn secondary" id="task-repeat">Повторить</button>
+      </div>
+      <div class="task-result" id="task-result"></div>
+      <div class="task-hint" id="task-hint"></div>
+    </div>
+  `;
+  renderTaskText();
+  $('task-check').onclick=checkTask;
+  $('task-repeat').onclick=()=>{ closePopup(); buildTask(); };
+}
+
+function renderTaskText(){
+  const task=TASKS[s.tab];
+  const host=$('task-text');
+  host.innerHTML='';
+  task.text.forEach(part=>{
+    if(typeof part==='string'){
+      host.appendChild(document.createTextNode(part));
+    }else if(part.br){
+      const br=document.createElement('span');
+      br.className='line-break';
+      host.appendChild(br);
+    }else if(part.gap){
+      const gap=document.createElement('span');
+      gap.className='line-gap';
+      host.appendChild(gap);
+    }else{
+      const b=document.createElement('span');
+      b.className='blank';
+      b.dataset.key=part.key;
+      const val=taskState.answers[part.key];
+      if(val===null){
+        b.innerHTML='<span class="dots">···</span>';
+      }else{
+        b.textContent=val;
+      }
+      if(taskState.checked){
+        if(val===part.correct)b.classList.add('correct');
+        else b.classList.add('wrong');
+      }
+      b.onclick=(e)=>{
+        e.stopPropagation();
+        if(taskState.checked && !b.classList.contains('wrong'))return;
+        openPopup(b,part);
+      };
+      host.appendChild(b);
+    }
+  });
+}
+
+function openPopup(el,part){
+  closePopup();
+  popup=document.createElement('div');
+  popup.className='popup';
+  const opts=shuffle(part.options);
+  opts.forEach(opt=>{
+    const btn=document.createElement('button');
+    btn.textContent=opt;
+    btn.onclick=(e)=>{
+      e.stopPropagation();
+      taskState.answers[part.key]=opt;
+      closePopup();
+      renderTaskText();
+    };
+    popup.appendChild(btn);
+  });
+  document.body.appendChild(popup);
+  const r=el.getBoundingClientRect();
+  popup.style.left=Math.min(window.innerWidth-160,r.left)+'px';
+  popup.style.top=Math.min(window.innerHeight-180,r.bottom+6)+'px';
+}
+
+function closePopup(){
+  if(popup){popup.remove();popup=null;}
+}
+document.addEventListener('click',closePopup);
+
+function checkTask(){
+  closePopup();
+  const task=TASKS[s.tab];
+  taskState.checked=true;
+  const blanks=[...document.querySelectorAll('#task-text .blank')];
+  const wrongKeys=new Set();
+
+  blanks.forEach(b=>{
+    const key=b.dataset.key;
+    const part=task.text.find(p=>typeof p==='object'&&p.key===key);
+    const val=taskState.answers[key];
+    b.classList.remove('correct','wrong');
+    if(val===part.correct){
+      b.classList.add('correct');
+    }else{
+      b.classList.add('wrong');
+      wrongKeys.add(key);
+    }
+  });
+
+  const res=$('task-result');
+  const hint=$('task-hint');
+
+  if(wrongKeys.size===0){
+    res.className='task-result ok';
+    res.textContent=taskState.attempts===0?'Решение верное без единой ошибки!':'Решение верное!';
+    hint.className='task-hint';
+    hint.innerHTML='';
+  }else{
+    res.className='task-result partial';
+    res.textContent='Пока есть неверные ответы. Нажмите на оранжевые окна и выберите другой вариант.';
+    hint.className='task-hint show';
+    hint.innerHTML='<b>Подсказки:</b><br>'+[...wrongKeys].map(k=>{
+      const part=task.text.find(p=>typeof p==='object'&&p.key===k);
+      return '• '+part.hint;
+    }).join('<br>');
+  }
+
+  taskState.attempts++;
+  renderTaskText();
+}
+
+/* ---------- Three.js ---------- */
+let scene,camera,renderer,orbit,cube,edges,cloud,side=6,pts=[],vel=[];
+let dummy=new THREE.Object3D(),last=0,showVectors=false,showHits=false,arrows=null;
+const MAX_PARTICLES=120;
+let scaleAnim=[];
+let hitCount=0, hitTimer=0;
+let audioCtx=null, soundOn=false;
+
+let wallFlash=[0,0,0,0,0,0];
+let faceMeshes=[];
+
+function init3d(){
+  const host=$('scene');
+  if(!window.THREE){host.textContent='Не удалось загрузить 3D-библиотеку Three.js.';return;}
+  scene=new THREE.Scene();
+  camera=new THREE.PerspectiveCamera(42,1,.1,100);
+  camera.position.set(0,0,14);
+  renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  host.appendChild(renderer.domElement);
+  orbit=new THREE.OrbitControls(camera,renderer.domElement);
+  orbit.enableDamping=true;orbit.enablePan=false;orbit.minDistance=10;orbit.maxDistance=19;
+  scene.add(new THREE.AmbientLight(0xc8e8ff,.85));
+  let light=new THREE.DirectionalLight(0xffffff,1.3);
+  light.position.set(5,8,9);scene.add(light);
+  let glow=new THREE.PointLight(0x43d8d0,1.1,30);
+  glow.position.set(-5,-4,5);scene.add(glow);
+
+  cube=new THREE.Mesh(
+    new THREE.BoxGeometry(side,side,side),
+    new THREE.MeshPhysicalMaterial({color:0x43d8d0,transparent:true,opacity:.08,side:THREE.DoubleSide,roughness:.2,metalness:.08,depthWrite:false})
+  );
+  scene.add(cube);
+
+  edges=new THREE.LineSegments(
+    new THREE.EdgesGeometry(cube.geometry),
+    new THREE.LineBasicMaterial({color:0x43d8d0,transparent:true,opacity:.95})
+  );
+  scene.add(edges);
+
+  const facePositions=[
+    [0,0,side/2],[0,0,-side/2],
+    [side/2,0,0],[-side/2,0,0],
+    [0,side/2,0],[0,-side/2,0]
+  ];
+  const faceRot=[
+    [0,0,0],[0,Math.PI,0],
+    [0,Math.PI/2,0],[0,-Math.PI/2,0],
+    [-Math.PI/2,0,0],[Math.PI/2,0,0]
+  ];
+  for(let i=0;i<6;i++){
+    const m=new THREE.Mesh(
+      new THREE.PlaneGeometry(side,side),
+      new THREE.MeshBasicMaterial({color:0xffad59,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false})
+    );
+    m.position.set(...facePositions[i]);
+    m.rotation.set(...faceRot[i]);
+    m.userData.faceIndex=i;
+    scene.add(m);
+    faceMeshes.push(m);
+  }
+
+  cloud=new THREE.InstancedMesh(
+    new THREE.SphereGeometry(.105,16,12),
+    new THREE.MeshStandardMaterial({color:0x9fe8ff,roughness:.18,metalness:.05,emissive:0x2aa8ff,emissiveIntensity:.8}),
+    MAX_PARTICLES
+  );
+  cloud.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  scene.add(cloud);
+
+  for(let i=0;i<MAX_PARTICLES;i++){
+    pts.push(new THREE.Vector3((Math.random()-.5)*5.7,(Math.random()-.5)*5.7,(Math.random()-.5)*5.7));
+    vel.push(new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize());
+    scaleAnim.push(1);
+  }
+
+  resize3d();
+  requestAnimationFrame(frame);
+  window.addEventListener('resize',resize3d);
+
+  const cb=$('show-vectors');
+  if(cb){
+    cb.onchange=()=>{
+      showVectors=cb.checked;
+      if(showVectors&&!arrows){arrows=new THREE.Group();scene.add(arrows);}
+      if(arrows)arrows.visible=showVectors;
+    };
+  }
+  const hb=$('show-hits');
+  if(hb){
+    hb.onchange=()=>{ showHits=hb.checked; };
+  }
+  const sb=$('sound-toggle');
+  if(sb){
+    sb.onchange=()=>{
+      soundOn=sb.checked;
+      if(soundOn && !audioCtx){
+        try{audioCtx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}
+      }
+    };
+  }
+}
+
+function resize3d(){
+  if(!renderer)return;
+  let h=$('scene').clientHeight,w=$('scene').clientWidth;
+  renderer.setSize(w,h,false);
+  camera.aspect=w/Math.max(1,h);
+  camera.updateProjectionMatrix();
+}
+
+function resizeCube(){
+  if(!cube)return;
+  let next=6*Math.cbrt(clamp(s.v,.35,2.5));
+  let ratio=next/side;
+  side=next;
+  cube.geometry.dispose();
+  cube.geometry=new THREE.BoxGeometry(side,side,side);
+  edges.geometry.dispose();
+  edges.geometry=new THREE.EdgesGeometry(cube.geometry);
+
+  const facePositions=[
+    [0,0,side/2],[0,0,-side/2],
+    [side/2,0,0],[-side/2,0,0],
+    [0,side/2,0],[0,-side/2,0]
+  ];
+  faceMeshes.forEach((m,i)=>{
+    m.geometry.dispose();
+    m.geometry=new THREE.PlaneGeometry(side,side);
+    m.position.set(...facePositions[i]);
+  });
+
+  let b=side/2-.11;
+  pts.forEach(p=>{
+    p.multiplyScalar(ratio);
+    p.x=clamp(p.x,-b,b);
+    p.y=clamp(p.y,-b,b);
+    p.z=clamp(p.z,-b,b);
+  });
+}
+
+function playHitSound(){
+  if(!soundOn||!audioCtx)return;
+  const o=audioCtx.createOscillator();
+  const g=audioCtx.createGain();
+  o.type='sine';
+  o.frequency.value=180+Math.random()*120;
+  g.gain.value=0.025;
+  o.connect(g);g.connect(audioCtx.destination);
+  o.start();
+  g.gain.exponentialRampToValueAtTime(0.0001,audioCtx.currentTime+0.06);
+  o.stop(audioCtx.currentTime+0.07);
+}
+
+function frame(now){
+  requestAnimationFrame(frame);
+  if(!renderer)return;
+  let dt=Math.min((now-last)/1000||.016,.04);
+  last=now;
+  let bound=side/2-.11;
+  let step=2.2*(s.speed/500)*dt;
+
+  const visible=Math.round(clamp(s.n,10,MAX_PARTICLES));
+  cloud.count=visible;
+
+  for(let i=0;i<visible;i++){
+    if(scaleAnim[i]<1)scaleAnim[i]=Math.min(1,scaleAnim[i]+dt*3.5);
+  }
+  for(let i=visible;i<MAX_PARTICLES;i++){
+    if(scaleAnim[i]>0)scaleAnim[i]=Math.max(0,scaleAnim[i]-dt*3.5);
+  }
+
+  let hitsThisSecond=0;
+
+  for(let i=0;i<visible;i++){
+    let p=pts[i],v=vel[i];
+    p.addScaledVector(v,step);
+    let hit=false;
+    ['x','y','z'].forEach((k,idx)=>{
+      if(p[k]>bound){
+        p[k]=bound;v[k]=-Math.abs(v[k]);hit=true;
+        if(showHits)wallFlash[idx*2]=1;
+      }
+      if(p[k]<-bound){
+        p[k]=-bound;v[k]=Math.abs(v[k]);hit=true;
+        if(showHits)wallFlash[idx*2+1]=1;
+      }
+    });
+    if(hit){
+      hitsThisSecond++;
+      if(showHits)playHitSound();
+    }
+    dummy.position.copy(p);
+    dummy.scale.setScalar(scaleAnim[i]);
+    dummy.updateMatrix();
+    cloud.setMatrixAt(i,dummy.matrix);
+  }
+  cloud.instanceMatrix.needsUpdate=true;
+
+  if(showHits){
+    let maxF=0;
+    for(let i=0;i<6;i++){
+      if(wallFlash[i]>0)wallFlash[i]=Math.max(0,wallFlash[i]-dt*5);
+      const m=faceMeshes[i];
+      if(m)m.material.opacity=wallFlash[i]*0.55;
+      if(wallFlash[i]>maxF)maxF=wallFlash[i];
+    }
+    const col=edges.material.color;
+    col.setRGB(0.26+0.74*maxF, 0.85, 0.82);
+  }else{
+    faceMeshes.forEach(m=>{if(m)m.material.opacity=0;});
+    edges.material.color.set(0x43d8d0);
+  }
+
+  hitCount+=hitsThisSecond;
+  hitTimer+=dt;
+  if(hitTimer>=1){
+    const el=$('hit-count');
+    if(el)el.textContent=hitCount;
+    hitCount=0;hitTimer=0;
+  }
+
+  if(showVectors&&arrows){
+    while(arrows.children.length<visible){
+      const arr=new THREE.ArrowHelper(new THREE.Vector3(1,0,0),new THREE.Vector3(0,0,0),0.5,0xffad59,0.18,0.11);
+      arrows.add(arr);
+    }
+    while(arrows.children.length>visible){
+      const lastA=arrows.children.pop();
+      lastA.dispose&&lastA.dispose();
+      arrows.remove(lastA);
+    }
+    const len=0.55*Math.pow(s.speed/500,0.6);
+    for(let i=0;i<visible;i++){
+      const arr=arrows.children[i];
+      arr.position.copy(pts[i]);
+      arr.setDirection(vel[i]);
+      arr.setLength(len,0.18,0.11);
+    }
+  }
+
+  orbit.update();
+  renderer.render(scene,camera);
+}
+
+/* ---------- старт ---------- */
+init3d();
+render();
+
+})();
+</script>
+</body>
+</html>
