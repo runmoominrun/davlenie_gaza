@@ -5,64 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Изменение состояния газа</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script>
-/* Мини-замена THREE.OrbitControls (r128) — грузится из того же файла,
-   поэтому блокировка ERR_BLOCKED_BY_RESPONSE.NotSameOrigin невозможна.
-   Поддерживает то, что использует ваш код: enableDamping, enablePan,
-   minDistance, maxDistance, update(). */
-(function(){
-  if (!window.THREE || THREE.OrbitControls) return;
-  THREE.OrbitControls = function (camera, domElement) {
-    var scope = this;
-    this.object = camera;
-    this.domElement = domElement;
-    this.target = new THREE.Vector3();
-    this.enableDamping = true;
-    this.dampingFactor = 0.08;
-    this.enablePan = false;
-    this.minDistance = 10;
-    this.maxDistance = 19;
-    this.rotateSpeed = 1.0;
-
-    var spherical = new THREE.Spherical().setFromVector3(
-      camera.position.clone().sub(this.target)
-    );
-    var rotX = 0, rotY = 0, dragging = false, px = 0, py = 0;
-
-    domElement.addEventListener('pointerdown', function(e){
-      dragging = true; px = e.clientX; py = e.clientY;
-    });
-    window.addEventListener('pointermove', function(e){
-      if (!dragging) return;
-      rotY += e.clientX - px;
-      rotX += e.clientY - py;
-      px = e.clientX; py = e.clientY;
-    });
-    window.addEventListener('pointerup', function(){ dragging = false; });
-    domElement.addEventListener('wheel', function(e){
-      e.preventDefault();
-      spherical.radius *= (e.deltaY > 0 ? 1.1 : 1/1.1);
-      spherical.radius = Math.min(scope.maxDistance, Math.max(scope.minDistance, spherical.radius));
-    }, { passive: false });
-    domElement.style.touchAction = 'none';
-
-    this.update = function () {
-      var h = domElement.clientHeight || 1;
-      spherical.theta -= (2 * Math.PI * rotY / h) * scope.rotateSpeed;
-      spherical.phi   -= (2 * Math.PI * rotX / h) * scope.rotateSpeed;
-      spherical.phi = Math.max(0.05, Math.min(Math.PI - 0.05, spherical.phi));
-      spherical.radius = Math.min(scope.maxDistance, Math.max(scope.minDistance, spherical.radius));
-
-      var offset = new THREE.Vector3().setFromSpherical(spherical);
-      scope.object.position.copy(scope.target).add(offset);
-      scope.object.lookAt(scope.target);
-
-      if (scope.enableDamping) { rotX *= (1 - scope.dampingFactor); rotY *= (1 - scope.dampingFactor); }
-      else { rotX = 0; rotY = 0; }
-    };
-  };
-})();
-</script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <style>
 :root{--bg:#0b1526;--panel:#122239;--card:#1a304a;--line:#27415c;--txt:#edf6ff;--muted:#9bb2ca;--cyan:#43d8d0;--blue:#70adff;--orange:#ffad59;--yellow:#ffd166}
 *{box-sizing:border-box}
